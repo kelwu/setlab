@@ -2,7 +2,7 @@
 
 > **Purpose:** Single source of truth for writing accurate SetLab email campaigns (Loops).
 > Keep this current — update the "What's New" section whenever a feature ships.
-> Last updated: 2026-11-23.
+> Last updated: 2026-11-30.
 
 ---
 
@@ -98,6 +98,9 @@ Lead with the **benefit**, support with the **feature**.
 ## 5. What's New (changelog — use for feature-announcement campaigns)
 
 Most recent first. Convert these into "we just shipped…" emails.
+
+- **Crates stay clean — no duplicate versions of the same record** — building a crate no longer fills slots with the clean, dirty, intro, and extended edits of the same song. The same one-version-per-song logic the Set Builder already used now applies to Crate Builder too: clean versions win for clean-only or theme-sensitive crates, extended edits otherwise. *(In testing, 9 of 40 tracks in a crate were versions of just 4 songs — now collapsed to one each.)*
+- **Trending chart now shows your genre** — the trending tracks card on your dashboard now pulls genre-specific charts (Hip-Hop DJs see Hip-Hop trends, Latin DJs see Latin trends) instead of the same all-genres chart for everyone. Also fixes genre mapping bugs where Latin was showing J-Pop charts, and Afrobeats and Dancehall were showing Hip-Hop. *(Not a campaign on its own, but supports the dashboard's value as "what's hot right now in your world.")*
 
 - **See your exports left — and go Pro in one tap** — after every export, free users now see exactly how many exports remain this month (shown on the setlist page, crate builder, and library). Hit the last one and an "Upgrade to Pro — $12/mo" button appears right there, going straight to checkout. *(Makes the natural upgrade moment impossible to miss. Beta testers are reported as unlimited.)*
 
