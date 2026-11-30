@@ -1,6 +1,7 @@
 import { after } from 'next/server';
 import { NextResponse } from 'next/server';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
+import { appleTopSongsUrl, parseAppleTopSongs } from '@/lib/setdrop/apple-chart';
 
 export const maxDuration = 30;
 
@@ -41,15 +42,15 @@ const GENRE_MAP: Record<string, GenreSource> = {
   'hip hop/rap':            { source: 'apple',    genreId: 18 },
   'trap':                   { source: 'apple',    genreId: 18 },
   'drill':                  { source: 'apple',    genreId: 18 },
-  'afrobeats':              { source: 'apple',    genreId: 18 },
-  'afropop':                { source: 'apple',    genreId: 18 },
-  'dancehall':              { source: 'apple',    genreId: 18 },
+  'afrobeats':              { source: 'apple',    genreId: 1203 }, // Apple "African"
+  'afropop':                { source: 'apple',    genreId: 1203 },
+  'dancehall':              { source: 'apple',    genreId: 24 },   // Apple "Reggae"
   'r&b':                    { source: 'apple',    genreId: 15 },
   'r and b':                { source: 'apple',    genreId: 15 },
   'rnb':                    { source: 'apple',    genreId: 15 },
   'soul':                   { source: 'apple',    genreId: 15 },
-  'latin':                  { source: 'apple',    genreId: 27 },
-  'reggaeton':              { source: 'apple',    genreId: 27 },
+  'latin':                  { source: 'apple',    genreId: 12 },
+  'reggaeton':              { source: 'apple',    genreId: 12 },
   'pop':                    { source: 'apple',    genreId: 14 },
   'dance pop':              { source: 'apple',    genreId: 14 },
   'edm':                    { source: 'beatport', slug: 'mainstage',              id: 96 },
@@ -144,39 +145,21 @@ async function fetchFromBeatport(
   }
 }
 
-// Apple Music RSS: current charts by genre ID
+// Apple top songs by genre ID (see apple-chart.ts for why this feed)
 async function fetchFromApple(
   genre: string,
   src: AppleSource,
   libSet: Set<string>,
 ): Promise<{ genre: string; tracks: TrendingTrack[] }> {
   try {
-    const res = await fetch(
-      `https://rss.marketingtools.apple.com/api/v2/us/music/most-played/25/songs.json?genreId=${src.genreId}`,
-      {
-        headers: { 'Accept': 'application/json' },
-        signal: AbortSignal.timeout(8000),
-      },
-    );
+    const res = await fetch(appleTopSongsUrl(src.genreId), {
+      headers: { 'Accept': 'application/json' },
+      signal: AbortSignal.timeout(8000),
+    });
     if (!res.ok) return { genre, tracks: [] };
 
-    const data = await res.json() as {
-      feed?: {
-        results?: Array<{
-          name: string;
-          artistName: string;
-          artworkUrl100?: string;
-        }>;
-      };
-    };
-
-    const top10 = (data?.feed?.results ?? []).slice(0, 10);
-
-    const tracks: TrendingTrack[] = top10.map(t => {
-      const artist = t.artistName ?? '';
-      const title  = t.name ?? '';
+    const tracks: TrendingTrack[] = parseAppleTopSongs(await res.json()).map(({ artist, title, artworkUrl }) => {
       const libKey = normalize(artist) + '||' + normalize(title);
-      const artworkUrl = t.artworkUrl100?.replace('100x100bb', '300x300bb');
       return {
         artist,
         title,
