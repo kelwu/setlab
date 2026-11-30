@@ -6,6 +6,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { getAnthropic } from '@/lib/anthropic';
 import type { CrateTrack } from '@/lib/crates/types';
 import { superFamily, genreRelevance, passesGenreGate } from '@/lib/setdrop/genre';
+import { onePerSong, songKey } from '@/lib/setdrop/song-key';
 
 export const maxDuration = 60;
 
@@ -206,6 +207,7 @@ function fillToTarget(
   extra: ExtraFilters,
   already: RawTrack[],
   need: number,
+  preferClean: boolean,
 ): { tracks: RawTrack[]; usedWiderBpm: boolean } {
   const gigGenre = profile.genreKeywords[0] ?? '';
   if (!gigGenre || need <= 0) return { tracks: [], usedWiderBpm: false };
@@ -216,10 +218,12 @@ function fillToTarget(
   const { bpmMin, bpmMax } = profile;
   const WIDEN = 6;
   const haveIds = new Set(already.map(t => t.id));
+  // Songs already in the crate, in any version.
+  const haveSongs = new Set(already.map(t => songKey(t.artist ?? '', t.title ?? '')));
 
   const scored: Array<{ t: RawTrack; score: number; inBpm: boolean }> = [];
   for (const t of raw) {
-    if (haveIds.has(t.id)) continue;
+    if (haveIds.has(t.id) || haveSongs.has(songKey(t.artist ?? '', t.title ?? ''))) continue;
     if (!matchesHardFilters(t, extra)) continue;
     const bpm = t.bpm ?? 0;
     if (bpm <= 0) continue;
@@ -234,7 +238,8 @@ function fillToTarget(
 
   // In-BPM first, then higher relevance (exact > family > adjacent).
   scored.sort((a, b) => (a.inBpm !== b.inBpm ? (a.inBpm ? -1 : 1) : b.score - a.score));
-  const picked = scored.slice(0, need);
+  const unique = new Set(onePerSong(scored.map(s => s.t), preferClean));
+  const picked = scored.filter(s => unique.has(s.t)).slice(0, need);
   return { tracks: picked.map(s => s.t), usedWiderBpm: picked.some(s => !s.inBpm) };
 }
 
@@ -398,8 +403,12 @@ export async function POST(req: NextRequest) {
       cleanOnly: body.cleanOnly,
     };
 
-    // Strict match: genre keywords + BPM window.
-    const strict = filterTracks(rawTracks as RawTrack[], profile, extra);
+    // Strict match: genre keywords + BPM window, then one version per song so a crate
+    // doesn't carry the clean, dirty and intro edits of the same record.
+    const preferClean = !!body.cleanOnly
+      || /\b(clean|wedding|corporate|school|radio|family|kids)\b/i.test(prompt);
+    const matchResult = filterTracks(rawTracks as RawTrack[], profile, extra);
+    const strict = { ...matchResult, tracks: onePerSong(matchResult.tracks, preferClean) };
     const { genreRequested } = strict;
 
     // An EXPLICIT target = the user set a size (UI count) or named one in the prompt
@@ -422,7 +431,7 @@ export async function POST(req: NextRequest) {
     let pool = strict.tracks;
     let fillUsedWiderBpm = false;
     if (genreRequested && explicitTarget != null && cap != null && pool.length < cap) {
-      const fill = fillToTarget(rawTracks as RawTrack[], profile, extra, pool, cap - pool.length);
+      const fill = fillToTarget(rawTracks as RawTrack[], profile, extra, pool, cap - pool.length, preferClean);
       pool = [...pool, ...fill.tracks];
       fillUsedWiderBpm = fill.usedWiderBpm;
     }

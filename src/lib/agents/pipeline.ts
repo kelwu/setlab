@@ -10,7 +10,7 @@ import { SetlistInputError } from './errors';
 import { camelotRelation, toCamelot } from '@/lib/setdrop/key-utils';
 import { genreRelevance, superFamily, gigGenreMatch, gigGenreLabel } from '@/lib/setdrop/genre';
 import { passesCleanFilter } from '@/lib/setdrop/clean';
-import { songKey, artistKey, versionWords } from '@/lib/setdrop/song-key';
+import { songKey, artistKey, versionPreference } from '@/lib/setdrop/song-key';
 import { isThemeSensitiveCrowd } from '@/lib/setdrop/constants';
 import { MIN_SUPERFAMILY_TRACKS, targetTrackCount } from '@/lib/setdrop/readiness';
 import { TasteAffinity, affinityTrackKey, affinityArtistKey } from '@/lib/setdrop/taste';
@@ -388,14 +388,7 @@ function filterTracksForGig(
   // extended / intro…) down to one: clean for theme-sensitive or clean-only gigs,
   // and extended edits (longer intros/outros to mix) otherwise as a tiebreak.
   const preferClean = !!input.cleanOnly || isThemeSensitiveCrowd(input.crowdContext);
-  const versionPref = (t: LibraryTrack): number => {
-    const v = versionWords(t.title);
-    let p = 0;
-    if (preferClean && v.has('clean')) p += 2;
-    if (preferClean && (v.has('dirty') || v.has('explicit'))) p -= 2;
-    if (v.has('extended')) p += 1;
-    return p;
-  };
+  const versionPref = (t: LibraryTrack): number => versionPreference(t.title, preferClean);
 
   // Cap candidates per artist so a library skewed toward one artist can't produce
   // an artist-skewed pool (which is what makes the selector over-repeat). Keeps each

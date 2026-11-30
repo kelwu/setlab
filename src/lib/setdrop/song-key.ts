@@ -60,6 +60,39 @@ export function songKey(artist: string, title: string): string {
   return `${artistKey(artist)}::${baseTitle(title)}`;
 }
 
+/** How much a version is wanted when one song's versions are collapsed: clean when
+ * asked for, and extended edits (longer intros/outros to mix) as a tiebreak. */
+export function versionPreference(title: string, preferClean: boolean): number {
+  const v = versionWords(title);
+  let p = 0;
+  if (preferClean && v.has('clean')) p += 2;
+  if (preferClean && (v.has('dirty') || v.has('explicit'))) p -= 2;
+  if (v.has('extended')) p += 1;
+  return p;
+}
+
+/** One track per song, keeping the list's order and swapping in the preferred version.
+ * A title that normalizes to nothing can't be compared, so it is never merged. */
+export function onePerSong<T extends { artist: string | null; title: string | null }>(
+  items: T[],
+  preferClean = false,
+): T[] {
+  const out: T[] = [];
+  const slot = new Map<string, number>();
+  for (const item of items) {
+    const title = item.title ?? '';
+    const key = baseTitle(title) ? songKey(item.artist ?? '', title) : null;
+    const at = key === null ? undefined : slot.get(key);
+    if (at === undefined) {
+      if (key !== null) slot.set(key, out.length);
+      out.push(item);
+    } else if (versionPreference(title, preferClean) > versionPreference(out[at].title ?? '', preferClean)) {
+      out[at] = item;
+    }
+  }
+  return out;
+}
+
 /** The version words present in a title, e.g. {clean, extended} for "(Clean Extended)". */
 export function versionWords(title: string): Set<string> {
   const out = new Set<string>();
