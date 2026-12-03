@@ -21,7 +21,11 @@ export async function POST(req: NextRequest) {
     signature: req.headers.get('webhook-signature'),
     secret,
   });
-  if (!valid) return NextResponse.json({ error: 'invalid signature' }, { status: 401 });
+  if (!valid) {
+    // Usually means LOOPS_WEBHOOK_SECRET doesn't match the signing secret in Loops.
+    console.error('[loops-webhook] invalid signature');
+    return NextResponse.json({ error: 'invalid signature' }, { status: 401 });
+  }
 
   let payload: { eventName?: string; contactIdentity?: { email?: string | null } };
   try {

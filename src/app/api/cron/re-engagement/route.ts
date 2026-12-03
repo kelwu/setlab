@@ -157,6 +157,8 @@ export async function GET(req: NextRequest) {
         console.error('[re-engagement] log insert failed, skipping send', error?.message);
         continue;
       }
+      // Same pacing as the lookups, so a full run of sends stays under Loops' rate limit.
+      await new Promise(r => setTimeout(r, 120));
       const ok = await loopsSendEventStrict(d.email, STAGE_EVENT[d.stage], {
         eventProperties: { sendNumber: d.sendNumber },
         // Workflow branches can only filter on contact properties, so mirror it there.

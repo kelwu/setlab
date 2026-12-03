@@ -108,11 +108,30 @@ export async function loopsContactStatus(email: string): Promise<LoopsContactSta
   }
 }
 
+/** Strip anything that looks like an email address, so Loops' error text can be logged safely. */
+function redact(text: string): string {
+  return text.replace(/[^\s@"'<>]+@[^\s@"'<>]+/g, '[email]').slice(0, 300);
+}
+
+async function failureReason(res: Response): Promise<string> {
+  try {
+    const body = (await res.json()) as { message?: unknown; error?: unknown };
+    const msg = typeof body?.message === 'string' ? body.message : typeof body?.error === 'string' ? body.error : '';
+    return msg ? redact(msg) : '';
+  } catch {
+    return '';
+  }
+}
+
 /**
  * Send an event and report whether Loops accepted it. Unlike loopsSendEvent this does
  * not swallow failures, so callers can undo bookkeeping when nothing was sent.
  * `eventProperties` are usable inside the email; `contactProperties` are top-level fields that
  * update the contact (workflow branches can only filter on these). Both must exist in Loops first. The idempotency key makes a retried request within 24h a no-op (409).
+ *
+ * A 429, a 5xx or a network error is retried a couple of times (the idempotency key keeps a
+ * retry from sending twice). When Loops still refuses, the HTTP status and Loops' own reason
+ * are logged (email addresses stripped), so a rejection can be diagnosed from the logs.
  */
 export async function loopsSendEventStrict(
   email: string,
@@ -124,9 +143,12 @@ export async function loopsSendEventStrict(
     idempotencyKey?: string;
   } = {},
 ): Promise<boolean> {
-  if (!process.env.LOOPS_API_KEY) return false;
-  try {
-    const res = await fetch(`${LOOPS_API}/events/send`, {
+  if (!process.env.LOOPS_API_KEY) {
+    console.error(`[Loops] event ${eventName} failed: LOOPS_API_KEY is not set`);
+    return false;
+  }
+  const send = () =>
+    fetch(`${LOOPS_API}/events/send`, {
       method: 'POST',
       headers: {
         ...headers(),
@@ -134,8 +156,30 @@ export async function loopsSendEventStrict(
       },
       body: JSON.stringify({ email, eventName, eventProperties: opts.eventProperties, ...opts.contactProperties }),
     });
-    return res.ok || res.status === 409;
-  } catch {
+
+  const MAX_ATTEMPTS = 3;
+  for (let attempt = 1; ; attempt++) {
+    let res: Response;
+    try {
+      res = await send();
+    } catch (e) {
+      if (attempt < MAX_ATTEMPTS) {
+        await new Promise(r => setTimeout(r, 500 * attempt));
+        continue;
+      }
+      console.error(`[Loops] event ${eventName} failed:`, e instanceof Error ? redact(e.message) : 'unknown error');
+      return false;
+    }
+    if (res.ok || res.status === 409) return true;
+    const retryable = res.status === 429 || res.status >= 500;
+    if (retryable && attempt < MAX_ATTEMPTS) {
+      const retryAfter = Number(res.headers?.get?.('retry-after'));
+      const waitMs = Number.isFinite(retryAfter) && retryAfter > 0 ? Math.min(retryAfter * 1000, 5000) : 500 * attempt;
+      await new Promise(r => setTimeout(r, waitMs));
+      continue;
+    }
+    const reason = await failureReason(res);
+    console.error(`[Loops] event ${eventName} failed: HTTP ${res.status}${reason ? ` (${reason})` : ''}`);
     return false;
   }
 }
