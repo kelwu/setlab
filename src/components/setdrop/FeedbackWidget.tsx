@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { SD } from '@/lib/setdrop/constants';
 import { BRAND } from '@/lib/brand';
 import { isMessageBlocked } from '@/lib/setdrop/knowledge';
+import { stripChatMarkdown } from '@/lib/setdrop/chat-text';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -249,7 +250,8 @@ export function FeedbackWidget() {
                         : { background: SD.surface2, border: `1px solid ${SD.border}`, color: SD.textSec }
                       ),
                     }}>
-                      {msg.text || (msg.streaming && <span style={{ color: SD.textMuted }}>▋</span>)}
+                      {(msg.role === 'user' ? msg.text : stripChatMarkdown(msg.text))
+                        || (msg.streaming && <span style={{ color: SD.textMuted }}>▋</span>)}
                       {msg.streaming && msg.text && <span style={{ color: SD.textMuted }}>▋</span>}
                     </div>
                   </div>
