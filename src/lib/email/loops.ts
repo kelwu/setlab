@@ -134,8 +134,19 @@ export async function loopsSendEventStrict(
       },
       body: JSON.stringify({ email, eventName, eventProperties: opts.eventProperties, ...opts.contactProperties }),
     });
-    return res.ok || res.status === 409;
-  } catch {
+    if (res.ok || res.status === 409) return true;
+    // Say why Loops refused (status and its message, with any email address removed) so a
+    // recurring rejection can be diagnosed from the runtime logs.
+    let reason = '';
+    try {
+      const body = (await res.json()) as { message?: unknown; error?: unknown };
+      const text = typeof body.message === 'string' ? body.message : typeof body.error === 'string' ? body.error : '';
+      reason = text.replace(/\S+@\S+/g, '[email]').slice(0, 160);
+    } catch { /* no JSON body */ }
+    console.error(`[Loops] event ${eventName} rejected: HTTP ${res.status}${reason ? ` - ${reason}` : ''}`);
+    return false;
+  } catch (e) {
+    console.error(`[Loops] event ${eventName} failed:`, e instanceof Error ? e.message : 'unknown error');
     return false;
   }
 }
