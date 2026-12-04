@@ -3,7 +3,7 @@ import { bytesByteSource, decodeBase64Lenient } from '../bytes';
 import { readSeratoMp3Cues } from '../serato/read';
 import { serato32Decode } from '../serato/markers';
 import { parseSeratoMarkers2 } from '../serato/markers2';
-import { seratoToRekordboxOffsetMs } from '../offset';
+import { seratoToRekordboxOffsetMs, convertSeratoToRekordbox } from '../offset';
 import { cuesToPositionMarks } from '../rekordbox-marks';
 import { rgbToHex, hexToRgb, nearestInPalette } from '../colors';
 import type { CuePoint, Mp3TimingInfo } from '../types';
@@ -81,6 +81,27 @@ describe('seratoToRekordboxOffsetMs', () => {
   });
   it('is zero when there is no timing info', () => {
     expect(seratoToRekordboxOffsetMs(undefined)).toBe(0);
+  });
+});
+
+describe('convertSeratoToRekordbox loops', () => {
+  const caseA: Mp3TimingInfo = { timingCase: 'A', sampleRate: 44100, samplesPerFrame: 1152, encoder: null };
+  const loop = (startMs: number, endMs: number): CuePoint =>
+    ({ kind: 'loop', slot: 0, startMs, endMs, name: '', color: null });
+  const hot: CuePoint = { kind: 'hotcue', slot: 1, startMs: 1000, name: 'Drop', color: null };
+
+  it('drops a zero-length loop from the source and keeps the other cues', () => {
+    const out = convertSeratoToRekordbox([hot, loop(20, 20)], caseA);
+    expect(out).toHaveLength(1);
+    expect(out[0].kind).toBe('hotcue');
+  });
+  it('drops a loop that collapses to nothing when the shift clamps both ends at 0', () => {
+    expect(convertSeratoToRekordbox([loop(10, 20)], caseA)).toHaveLength(0);
+  });
+  it('keeps a real loop, shifted, and a zero-length one is dropped even with no shift (case D)', () => {
+    const d: Mp3TimingInfo = { ...caseA, timingCase: 'D' };
+    const out = convertSeratoToRekordbox([loop(4000, 8000), loop(500, 500)], d);
+    expect(out).toEqual([loop(4000, 8000)]);
   });
 });
 
