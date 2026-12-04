@@ -170,7 +170,7 @@ export default function InvoicePage() {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 32 }}>
           <div>
             <div style={{ fontFamily: SD.display, fontSize: 28, letterSpacing: 4, color: SD.text }}>
-              SET<span style={{ color: SD.accent }}>DROP</span>
+              SET<span style={{ color: SD.accent }}>LAB</span>
             </div>
             <div style={{ fontSize: 13, color: SD.textSec, letterSpacing: 2, marginTop: 4 }}>INVOICE GENERATOR</div>
           </div>

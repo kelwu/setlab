@@ -339,7 +339,7 @@ export default function GigReflectionPage() {
                 {scanSegments.length === 0 ? (
                   <Card padding="32px 24px" style={{ textAlign: 'center' }}>
                     <div style={{ fontFamily: SD.mono, fontSize: SD.t12, color: SD.textSec, marginBottom: 20 }}>
-                      Upload your gig recording — SetDrop scans it every 45 seconds to identify tracks.
+                      Upload your gig recording — SetLab scans it every 45 seconds to identify tracks.
                     </div>
                     {scanError && (
                       <div style={{ fontFamily: SD.mono, fontSize: SD.t12, color: SD.danger, marginBottom: 16 }}>{scanError}</div>

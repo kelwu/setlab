@@ -360,7 +360,7 @@ export function FeedbackWidget() {
               ) : (
                 <>
                   <div style={{ fontFamily: SD.mono, fontSize: SD.t12, color: SD.textSec, lineHeight: 1.6 }}>
-                    Bug, feature request, or just want to say hi — drop a note and I'll read it.
+                    Bug, feature request, or just want to say hi — drop a note and I&apos;ll read it.
                   </div>
                   <textarea
                     ref={textareaRef}
