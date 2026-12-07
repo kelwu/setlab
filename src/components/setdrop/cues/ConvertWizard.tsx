@@ -3,9 +3,10 @@
 // Serato → Rekordbox converter: pick the Music folder (or drive) → choose the
 // whole library or some crates → scan cues in a Web Worker → review/audition
 // → download one Rekordbox XML. Audio never leaves the browser; only cue
-// metadata is saved (so later exports can include cues).
+// metadata is saved (so later exports can include cues). Each step of a visit
+// is logged to converter_events (counts only) so we can see who converts.
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { SD } from '@/lib/setdrop/constants';
 import { SDButton, Card, PageHeader } from '../shared';
 import { downloadRekordboxXml } from '@/lib/setdrop/rekordbox-export';
@@ -21,6 +22,7 @@ import { matchLibrary, guessLibraryRoot, detectPlatform, resolveAbsolutePath } f
 import { convertSeratoLibrary, ConvertStats } from '@/lib/cues/convert';
 import type { ScannedFile } from '@/lib/cues/scan';
 import { useCueScan } from '@/lib/cues/useCueScan';
+import { logConverterEvent, isMobileDevice, ConverterEvent, ConverterProps } from '@/lib/cues/converter-events';
 import { CueReview, ReviewRow, RowStatus } from './CueReview';
 
 type Step = 'pick' | 'select' | 'scanning' | 'review' | 'done';
@@ -53,6 +55,20 @@ export function ConvertWizard() {
   const inputRef = useRef<HTMLInputElement>(null);
   const { scan, cancel, progress } = useCueScan();
 
+  // One id per visit to /convert, so the log can group a visit's steps. Made on
+  // mount (refs survive StrictMode's dev remount, so 'opened' logs once).
+  const runId = useRef('');
+  useEffect(() => {
+    if (runId.current) return;
+    runId.current = crypto.randomUUID();
+    logConverterEvent(runId.current, 'opened', {
+      mobile: isMobileDevice(navigator.userAgent, navigator.maxTouchPoints),
+    });
+  }, []);
+  const logStep = (event: ConverterEvent, props?: ConverterProps) => {
+    if (runId.current) logConverterEvent(runId.current, event, props);
+  };
+
   // ── Step 1: folder pick ────────────────────────────────────────────────────
   const onPick = async (list: FileList | null) => {
     if (!list?.length) return;
@@ -63,6 +79,7 @@ export function ConvertWizard() {
       const rel = files.map(f => f.webkitRelativePath || f.name);
       const layout = analyzePick(rel);
       if (layout.dbIndex === null) {
+        logStep('folder_rejected', { reason: 'no_serato' });
         setError('No Serato library found in that folder. Choose the folder that contains "_Serato_" — usually Music on your computer, or the top level of your external drive.');
         return;
       }
@@ -85,7 +102,11 @@ export function ConvertWizard() {
       setLib({ files, topFolder: layout.topFolder, dbTracks, crates, fileFor });
       setPickedCrates(new Set());
       setStep('select');
+      logStep('folder_picked', {
+        tracks: dbTracks.length, crates: flattenCrates(crates).length, found: fileFor.size,
+      });
     } catch (e) {
+      logStep('folder_rejected', { reason: 'read_error' });
       setError(e instanceof Error ? e.message : 'Could not read that folder.');
     } finally {
       setLoading(false);
@@ -119,6 +140,7 @@ export function ConvertWizard() {
       pathForJob.push(p);
     }
     trackEvent.cueConvertStarted(mode, jobs.length);
+    logStep('scan_started', { mode, tracks: jobs.length });
     try {
       const results = await scan(jobs);
       const byRel = new Map(results.map(r => [r.relPath, r]));
@@ -127,12 +149,15 @@ export function ConvertWizard() {
       setScans(next);
       setExcluded(new Set());
       const withCues = [...next.values()].filter(r => r.status === 'ok' && r.cues?.cues.length);
-      trackEvent.cueScanCompleted(next.size, withCues.length,
-        withCues.reduce((n, r) => n + (r.cues?.cues.length ?? 0), 0));
+      const cueTotal = withCues.reduce((n, r) => n + (r.cues?.cues.length ?? 0), 0);
+      trackEvent.cueScanCompleted(next.size, withCues.length, cueTotal);
+      logStep('scan_completed', { tracks: next.size, tracks_with_cues: withCues.length, cues: cueTotal });
       setStep('review');
       saveCues(lib.dbTracks, next); // fire-and-forget
     } catch (e) {
-      trackEvent.cueScanFailed(e instanceof Error && /cancel/i.test(e.message) ? 'cancelled' : 'error');
+      const reason = e instanceof Error && /cancel/i.test(e.message) ? 'cancelled' : 'error';
+      trackEvent.cueScanFailed(reason);
+      logStep('scan_failed', { reason });
       setError(e instanceof Error ? e.message : 'Scan failed.');
       setStep('select');
     }
@@ -185,6 +210,9 @@ export function ConvertWizard() {
     });
     downloadRekordboxXml(xml, 'SetLab Serato to Rekordbox');
     trackEvent.cueConvertDownloaded(stats.tracks, stats.tracksWithCues, stats.playlists);
+    logStep('downloaded', {
+      tracks: stats.tracks, tracks_with_cues: stats.tracksWithCues, cues: stats.cues, playlists: stats.playlists,
+    });
     setResult(stats);
     setStep('done');
   };
