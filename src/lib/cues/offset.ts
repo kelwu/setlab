@@ -42,5 +42,8 @@ export function shiftCue(cue: CuePoint, deltaMs: number): CuePoint {
 /** Apply the Serato → Rekordbox offset to every cue in a list. */
 export function convertSeratoToRekordbox(cues: CuePoint[], mp3?: Mp3TimingInfo): CuePoint[] {
   const delta = seratoToRekordboxOffsetMs(mp3);
-  return delta ? cues.map(c => shiftCue(c, delta)) : cues;
+  const shifted = delta ? cues.map(c => shiftCue(c, delta)) : cues;
+  // Serato can store a zero-length loop (start == end), and clamping at 0 can collapse a
+  // tiny one after the shift. Rekordbox can't use a loop that doesn't end after it starts.
+  return shifted.filter(c => c.kind !== 'loop' || c.endMs == null || c.endMs > c.startMs);
 }
