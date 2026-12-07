@@ -60,7 +60,7 @@ export default function PrivacyPage() {
         <div style={{ marginBottom: 48 }}>
           <div style={{ fontFamily: S.mono, fontSize: 12, color: S.textMuted,
             letterSpacing: 2, textTransform: 'uppercase', marginBottom: 12 }}>
-            Last updated: November 22, 2026
+            Last updated: December 7, 2026
           </div>
           <h1 style={{ fontFamily: S.display, fontSize: 'clamp(48px,7vw,80px)',
             letterSpacing: 4, margin: '0 0 16px', lineHeight: .95, color: S.text }}>
@@ -142,6 +142,13 @@ export default function PrivacyPage() {
         ]} />
         <P>
           This cue data is deleted when you clear your library or delete your account.
+        </P>
+        <P>
+          We also keep a short record of each visit to the converter on your account: which steps you reached
+          (opening it, choosing a folder, scanning, downloading the XML), when, and counts such as how many
+          tracks, cues and playlists were involved. It holds no file paths, track names or cue data. We use it
+          to see whether the converter works for the DJs who try it, and it is deleted when you
+          delete your account.
         </P>
 
         <p style={{ fontFamily: S.mono, fontSize: 13, color: S.textMuted,
