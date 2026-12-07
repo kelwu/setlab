@@ -295,7 +295,9 @@ export function Explore() {
             <LoadingState />
           ) : trending.length === 0 ? (
             <div style={{ fontFamily: SD.mono, fontSize: 13, color: SD.textMuted, padding: '24px 0' }}>
-              No public sets yet — be the first to share one.
+              {trendingWindow === 'all'
+                ? 'No public sets yet — be the first to share one.'
+                : 'No trending tracks in this period yet — try All Time.'}
             </div>
           ) : (
             <div className="sd-grid-2" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0 48px' }}>
