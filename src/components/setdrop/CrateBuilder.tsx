@@ -117,7 +117,8 @@ const PAGE_SIZE = 50;
 
 // ─── Main component ──────────────────────────────────────────────────────────
 
-export function CrateBuilder() {
+export function CrateBuilder({ hasLibrary = true }: { hasLibrary?: boolean }) {
+  const [noLibrary, setNoLibrary] = useState(!hasLibrary);
   const [crateName, setCrateName] = useState('');
   const [genre, setGenre] = useState('');
   const [bpmMin, setBpmMin] = useState('');
@@ -201,7 +202,7 @@ export function CrateBuilder() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
-      const json = await res.json() as { crate?: ActiveCrate; error?: string; tier?: string; limit?: number; warning?: string };
+      const json = await res.json() as { crate?: ActiveCrate; error?: string; tier?: string; limit?: number; warning?: string; code?: string };
       if (res.status === 429) {
         setError(
           json.error === 'cost_limit'
@@ -210,6 +211,7 @@ export function CrateBuilder() {
         );
         return;
       }
+      if (json.code === 'no_library') { setNoLibrary(true); return; }
       if (!res.ok || !json.crate) {
         setError(json.error ?? 'Generation failed');
         return;
@@ -297,6 +299,33 @@ export function CrateBuilder() {
   const tracks = activeCrate?.tracks ?? [];
   const totalPages = Math.ceil(tracks.length / PAGE_SIZE);
   const pageTracks = tracks.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+
+  if (noLibrary) {
+    return (
+      <div style={{ maxWidth: 960, margin: '0 auto', padding: '40px 24px 80px' }}>
+        <PageHeader
+          eyebrow="Themed Crate · a supporting tool"
+          title="CRATE BUILDER"
+          subtitle="Crates are curated from your own music, so SetLab needs your library first."
+        />
+        <div style={{
+          background: SD.surface, border: `1px solid ${SD.border}`,
+          borderRadius: SD.r3, padding: 28,
+        }}>
+          <div style={{ fontFamily: SD.mono, fontSize: SD.t12, color: SD.textSec, lineHeight: 1.6, marginBottom: 20 }}>
+            Import your Serato or Rekordbox library, then come back and describe the crate you want.
+          </div>
+          <a href="/library" style={{
+            fontFamily: SD.mono, fontSize: SD.t12, letterSpacing: 1.5, textTransform: 'uppercase',
+            background: SD.accent, color: '#000', borderRadius: SD.r2, padding: '10px 20px',
+            textDecoration: 'none', display: 'inline-block',
+          }}>
+            Import your library →
+          </a>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div style={{ maxWidth: 960, margin: '0 auto', padding: '40px 24px 80px' }}>

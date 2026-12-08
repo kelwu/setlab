@@ -346,7 +346,7 @@ export async function POST(req: NextRequest) {
       .eq('user_id', user.id)
       .single();
 
-    if (!library) return NextResponse.json({ error: 'No library found' }, { status: 404 });
+    if (!library) return NextResponse.json({ error: 'No library found', code: 'no_library' }, { status: 404 });
 
     const { data: rawTracks } = await admin
       .from('serato_tracks')
@@ -355,7 +355,7 @@ export async function POST(req: NextRequest) {
       .eq('in_library', true)
       .limit(100000);
 
-    if (!rawTracks?.length) return NextResponse.json({ error: 'Library is empty' }, { status: 404 });
+    if (!rawTracks?.length) return NextResponse.json({ error: 'Library is empty', code: 'no_library' }, { status: 404 });
 
     // Summarize available genres for Claude context
     const genreCounts: Record<string, number> = {};

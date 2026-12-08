@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { Resend } from 'resend';
 import { createAdminClient } from '@/lib/supabase/server';
 import { BRAND } from '@/lib/brand';
+import { crateHealth } from '@/lib/crate-health';
 
 export const maxDuration = 60;
 
@@ -36,14 +37,14 @@ export async function GET(req: NextRequest) {
   const since24h = new Date(now - WINDOW_24H).toISOString();
 
   // Setlist: attempts (api_usage) + outcome events (generation_events).
-  const [{ count: setlistAttempts2h }, { data: events }, { count: crateAttempts24h }, { count: crateCompletions24h }] =
+  const [{ count: setlistAttempts2h }, { data: events }, { data: crateAttemptRows }, { count: crateCompletions24h }] =
     await Promise.all([
       admin.from('api_usage').select('id', { count: 'exact', head: true })
         .eq('endpoint', 'generate-setlist').gte('created_at', since2h),
       admin.from('generation_events').select('status, duration_ms, created_at')
         .eq('endpoint', 'generate-setlist').gte('created_at', since24h).limit(3000),
-      admin.from('api_usage').select('id', { count: 'exact', head: true })
-        .eq('endpoint', 'crates-generate').gte('created_at', since24h),
+      admin.from('api_usage').select('user_id')
+        .eq('endpoint', 'crates-generate').gte('created_at', since24h).limit(5000),
       admin.from('usage_costs').select('id', { count: 'exact', head: true })
         .eq('endpoint', 'crates-generate').gte('created_at', since24h),
     ]);
@@ -68,8 +69,18 @@ export async function GET(req: NextRequest) {
     .map(e => e.duration_ms as number);
   const p90ms = p90(successDurations);
 
-  const cAttempts = crateAttempts24h ?? 0;
+  // Crate attempts are logged before the library check, and an account with no
+  // library can never complete one — so only accounts that have a library count,
+  // and it takes 2+ of them to call it an outage (see lib/crate-health.ts).
+  const crateAttemptUsers = ((crateAttemptRows ?? []) as Array<{ user_id: string | null }>).map(r => r.user_id);
+  const attemptUserIds = [...new Set(crateAttemptUsers.filter((id): id is string => !!id))];
+  const withLibrary = new Set<string>();
+  if (attemptUserIds.length) {
+    const { data: libs } = await admin.from('serato_libraries').select('user_id').in('user_id', attemptUserIds);
+    for (const l of (libs ?? []) as Array<{ user_id: string }>) withLibrary.add(l.user_id);
+  }
   const cCompletions = crateCompletions24h ?? 0;
+  const crate = crateHealth(crateAttemptUsers, withLibrary, cCompletions);
 
   const checks: Check[] = [
     {
@@ -86,9 +97,9 @@ export async function GET(req: NextRequest) {
     },
     {
       key: 'crate_down',
-      breached: cAttempts >= MIN_ATTEMPTS_2H && cCompletions === 0,
+      breached: crate.down,
       severity: 'CRITICAL',
-      message: `Crate generation: 0/${cAttempts} completed in the last 24h.`,
+      message: `Crate generation: 0/${crate.eligibleAttempts} completed in the last 24h across ${crate.eligibleUsers} accounts${crate.noLibraryAttempts ? ` (${crate.noLibraryAttempts} attempts from accounts with no library excluded)` : ''}.`,
     },
   ];
 
@@ -121,7 +132,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     ok: true,
     setlist: { attempts2h, success2h, error2h, rejected2h, decided2h, rate2h: Number(rate2h.toFixed(2)), p90ms, runs24h: successDurations.length },
-    crate: { attempts24h: cAttempts, completions24h: cCompletions },
+    crate: { eligibleAttempts24h: crate.eligibleAttempts, eligibleUsers24h: crate.eligibleUsers, noLibraryAttempts24h: crate.noLibraryAttempts, completions24h: cCompletions },
     notified: notes.map(n => `${n.kind}:${n.check.key}`),
   });
 }
