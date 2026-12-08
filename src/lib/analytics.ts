@@ -20,6 +20,38 @@ export type LibraryUploadFailReason =
   | 'empty_parse'    // parsed successfully but found 0 tracks (wrong file)
   | 'save_error';    // parse ok, DB save failed
 
+// Extra context on a failed import so a storage_upload failure can be told apart
+// (file too big vs. network drop vs. rejected type). Nothing here identifies a
+// person or a file: size is rounded, ids/paths are scrubbed from the message.
+export interface LibraryUploadFailDetail {
+  fileSizeBytes?: number;
+  message?: string;
+  status?: number | string;
+}
+
+// GA4 caps event param values at 100 chars.
+const MAX_ERROR_MESSAGE_CHARS = 100;
+
+export function sanitizeErrorMessage(message: string): string {
+  return message
+    .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '<id>')
+    .replace(/\S+@\S+\.\S+/g, '<email>')
+    .replace(/(?:[\w.-]+\/){2,}[\w.-]*/g, '<path>')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, MAX_ERROR_MESSAGE_CHARS);
+}
+
+export function failDetailParams(detail: LibraryUploadFailDetail): Record<string, string | number> {
+  const params: Record<string, string | number> = {};
+  if (typeof detail.fileSizeBytes === 'number' && Number.isFinite(detail.fileSizeBytes)) {
+    params.file_size_mb = Math.round((detail.fileSizeBytes / (1024 * 1024)) * 10) / 10;
+  }
+  if (detail.message) params.error_message = sanitizeErrorMessage(detail.message);
+  if (detail.status !== undefined && detail.status !== '') params.error_status = String(detail.status).slice(0, 20);
+  return params;
+}
+
 export const trackEvent = {
   // — Signup —
   signupStarted(method: 'email' | 'google') {
@@ -47,8 +79,16 @@ export const trackEvent = {
   libraryUploaded(djSoftware: 'serato' | 'rekordbox') {
     track('library_uploaded', { dj_software: djSoftware });
   },
-  libraryUploadFailed(djSoftware: 'serato' | 'rekordbox', reason: LibraryUploadFailReason) {
-    track('library_upload_failed', { dj_software: djSoftware, reason });
+  libraryUploadFailed(
+    djSoftware: 'serato' | 'rekordbox',
+    reason: LibraryUploadFailReason,
+    detail?: LibraryUploadFailDetail,
+  ) {
+    track('library_upload_failed', {
+      dj_software: djSoftware,
+      reason,
+      ...(detail ? failDetailParams(detail) : {}),
+    });
   },
 
   // — Set generation — `reason` is a fixed category (not raw error text) to keep

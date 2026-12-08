@@ -169,10 +169,30 @@ const SOFTWARE_PICK_KEY = 'sd_import_software';
 // Carries which import throw site failed so the caller can log a precise,
 // low-cardinality funnel reason instead of one generic bucket.
 class ImportError extends Error {
-  constructor(public reason: LibraryUploadFailReason, message: string) {
+  constructor(
+    public reason: LibraryUploadFailReason,
+    message: string,
+    public status?: number | string,
+  ) {
     super(message);
     this.name = 'ImportError';
   }
+}
+
+// Supabase's StorageError type only declares `message`, but API errors also carry an HTTP status.
+function storageErrorStatus(err: unknown): number | string | undefined {
+  const e = err as { status?: number | string; statusCode?: number | string } | null;
+  return e?.status ?? e?.statusCode;
+}
+
+// Builds the failure analytics call for either import path.
+function logImportFailure(software: 'serato' | 'rekordbox', err: unknown, file: File) {
+  const detail = {
+    fileSizeBytes: file.size,
+    message: err instanceof Error ? err.message : undefined,
+    status: err instanceof ImportError ? err.status : undefined,
+  };
+  trackEvent.libraryUploadFailed(software, err instanceof ImportError ? err.reason : 'parse_throw', detail);
 }
 
 const SERATO_BLUE = '#1F6BFF';
@@ -722,7 +742,7 @@ export function Library({ onboarding, fromPlan = false, newUser = false }: {
         const { error: uploadError } = await createClient().storage
           .from('library-uploads')
           .uploadToSignedUrl(storagePath, token, file, { contentType: 'application/octet-stream' });
-        if (uploadError) throw new ImportError('storage_upload', `Storage upload failed: ${uploadError.message}`);
+        if (uploadError) throw new ImportError('storage_upload', `Storage upload failed: ${uploadError.message}`, storageErrorStatus(uploadError));
 
         // Step 3: parse + save server-side (returns only {count, stats} — no large JSON payload)
         return fetch('/api/library/parse-db', {
@@ -754,7 +774,7 @@ export function Library({ onboarding, fromPlan = false, newUser = false }: {
         .catch(err => {
           setUploadStage('idle');
           setParseError(err instanceof Error ? err.message : 'Failed to upload library');
-          trackEvent.libraryUploadFailed('serato', err instanceof ImportError ? err.reason : 'parse_throw');
+          logImportFailure('serato', err, file);
         });
     } else {
       setUploadStage('parse');
@@ -783,7 +803,7 @@ export function Library({ onboarding, fromPlan = false, newUser = false }: {
           const { error: uploadError } = await createClient().storage
             .from('library-uploads')
             .uploadToSignedUrl(storagePath, token, jsonBlob, { contentType: 'application/octet-stream' });
-          if (uploadError) throw new ImportError('storage_upload', `Upload failed: ${uploadError.message}`);
+          if (uploadError) throw new ImportError('storage_upload', `Upload failed: ${uploadError.message}`, storageErrorStatus(uploadError));
 
           const res = await fetch('/api/library/save', {
             method: 'POST',
@@ -803,7 +823,7 @@ export function Library({ onboarding, fromPlan = false, newUser = false }: {
         } catch (err) {
           setUploadStage('idle');
           setParseError(err instanceof Error ? err.message : 'Failed to parse Rekordbox XML');
-          trackEvent.libraryUploadFailed('rekordbox', err instanceof ImportError ? err.reason : 'parse_throw');
+          logImportFailure('rekordbox', err, file);
         }
       };
       reader.readAsText(file);
