@@ -546,7 +546,7 @@ export function LandingPage() {
                 fontFamily:SD.mono, fontSize:10, letterSpacing:2, textTransform:'uppercase',
                 background:SD.accentDim, border:`1px solid ${SD.accent}44`,
                 color:SD.accent, padding:'3px 10px', borderRadius:2,
-              }}>Most Popular</div>
+              }}>7 days free</div>
 
               <div style={{ fontFamily:SD.mono, fontSize:11, letterSpacing:3,
                 color:SD.accent, textTransform:'uppercase', marginBottom:20 }}>Pro</div>
@@ -556,7 +556,7 @@ export function LandingPage() {
                 <span style={{ fontFamily:SD.mono, fontSize:12, color:SD.textMuted }}>/mo</span>
               </div>
               <div style={{ fontFamily:SD.body, fontSize:13, color:SD.textMuted,
-                marginBottom:36 }}>Cancel anytime.</div>
+                marginBottom:36 }}>Free for 7 days, then $12/mo. Cancel anytime.</div>
 
               <ul style={{ listStyle:'none', padding:0, margin:'0 0 40px', display:'flex', flexDirection:'column', gap:14 }}>
                 {[
@@ -576,7 +576,7 @@ export function LandingPage() {
               </ul>
 
               <SDButton href="/login?mode=signup" full style={{ fontSize:12 }}>
-                Get Started — $12/mo
+                Start Free Trial
               </SDButton>
             </ScrollFade>
 

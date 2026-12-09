@@ -7,7 +7,8 @@ export const KNOWLEDGE_CHUNKS = [
     category: 'pricing',
     content: `SetLab pricing:
 - Free: $0/month — unlimited AI set & crate generation, 3 exports/month, 10 Track IDs/month
-- Pro: $12/month — unlimited exports (Serato, Rekordbox, M3U), unlimited generation, 500 Track IDs/month
+- Pro: $12/month — unlimited exports (Serato, Rekordbox, M3U), hot cues inside Rekordbox exports, unlimited generation, 500 Track IDs/month
+Pro starts with a 7-day free trial on your first subscription. Checkout asks for a card; you're charged $12 when the trial ends unless you cancel before then from Account → Manage Billing. Start it from Account → Try Pro.
 Generating sets and crates is unlimited on both plans; exports are what the free plan caps at 3/month (re-exporting the same set, or exporting it in multiple formats, counts as one). Sign up at setlab.ai. No credit card required for the free tier. Cancel Pro anytime from account settings.`,
   },
   {

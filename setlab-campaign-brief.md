@@ -90,6 +90,7 @@ Lead with the **benefit**, support with the **feature**.
 | Hot cues inside set/crate Rekordbox exports | — | ✓ |
 
 - No credit card required for Free. Cancel Pro anytime.
+- **Pro starts with a 7-day free trial** on a first subscription (card taken at checkout, charged when the trial ends unless canceled). Former subscribers don't get a second trial.
 - \*Free generation is "unlimited for normal use" with a light daily anti-abuse cap.
 - **The paywall is on exports, not generation** — the natural upgrade trigger is "I've built sets I love and want to load more than 3/month into my gear."
 
@@ -98,6 +99,8 @@ Lead with the **benefit**, support with the **feature**.
 ## 5. What's New (changelog — use for feature-announcement campaigns)
 
 Most recent first. Convert these into "we just shipped…" emails.
+
+- **Try Pro free for 7 days** — Pro now starts with a 7-day free trial: unlimited exports to Serato, Rekordbox and M3U, your hot cues inside every Rekordbox export, and 500 Track IDs a month. A "Try Pro" button sits in the top bar for free accounts, and the Account page spells out what Pro gives you, the price after the trial, and the date to cancel by so you're never charged by surprise. *(Good for a re-engagement email to active free users: "your next 7 days of exports are on us." First subscription only.)*
 
 - **Crates stay clean — no duplicate versions of the same record** — building a crate no longer fills slots with the clean, dirty, intro, and extended edits of the same song. The same one-version-per-song logic the Set Builder already used now applies to Crate Builder too: clean versions win for clean-only or theme-sensitive crates, extended edits otherwise. *(In testing, 9 of 40 tracks in a crate were versions of just 4 songs — now collapsed to one each.)*
 - **Trending chart now shows your genre** — the trending tracks card on your dashboard now pulls genre-specific charts (Hip-Hop DJs see Hip-Hop trends, Latin DJs see Latin trends) instead of the same all-genres chart for everyone. Also fixes genre mapping bugs where Latin was showing J-Pop charts, and Afrobeats and Dancehall were showing Hip-Hop. *(Not a campaign on its own, but supports the dashboard's value as "what's hot right now in your world.")*

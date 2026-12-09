@@ -3,12 +3,15 @@
 import React, { useState } from 'react';
 import { SD } from '@/lib/setdrop/constants';
 import { trackEvent } from '@/lib/analytics';
-import { PRO_PRICE_LABEL } from '@/lib/setdrop/export-quota';
+import { PRO_TRIAL_DAYS } from '@/lib/setdrop/pro';
 
 /**
  * Sends the user straight to Stripe Checkout for Pro, using the same
  * /api/checkout route as the Account page. Falls back to /account if
  * checkout can't start, so the user still lands somewhere they can upgrade.
+ * The default label promises the trial: /api/checkout grants it on a first
+ * subscription, and the only free users who already had one are former
+ * subscribers, for whom Stripe's checkout page shows the plain price instead.
  */
 export function UpgradeButton({ source, label }: { source: string; label?: string }) {
   const [loading, setLoading] = useState(false);
@@ -40,7 +43,7 @@ export function UpgradeButton({ source, label }: { source: string; label?: strin
         opacity: loading ? 0.6 : 1,
       }}
     >
-      {loading ? 'Opening checkout…' : (label ?? `Upgrade to Pro · ${PRO_PRICE_LABEL}`)}
+      {loading ? 'Opening checkout…' : (label ?? `Try Pro free · ${PRO_TRIAL_DAYS} days`)}
     </button>
   );
 }

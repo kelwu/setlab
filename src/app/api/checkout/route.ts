@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getStripe, PLANS } from '@/lib/stripe';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
+import { trialDaysFor } from '@/lib/setdrop/pro';
 
 export async function POST() {
   try {
@@ -22,7 +23,12 @@ export async function POST() {
       .single();
 
     let customerId = userRow?.stripe_customer_id;
-    if (!customerId) {
+    // A brand-new customer has never subscribed; an existing one may have.
+    let priorSubscriptions = 0;
+    if (customerId) {
+      const subs = await getStripe().subscriptions.list({ customer: customerId, status: 'all', limit: 1 });
+      priorSubscriptions = subs.data.length;
+    } else {
       const customer = await getStripe().customers.create({
         email: user.email,
         metadata: { supabase_user_id: user.id },
@@ -36,11 +42,17 @@ export async function POST() {
     const origin = process.env.NEXT_PUBLIC_APP_URL;
     if (!origin) return NextResponse.json({ error: 'NEXT_PUBLIC_APP_URL not configured' }, { status: 500 });
 
+    // First subscription gets a free trial. Checkout still takes the card up
+    // front (subscription mode defaults to always collecting a payment method),
+    // and Stripe charges it when the trial ends unless the user cancels.
+    const trialDays = trialDaysFor(priorSubscriptions);
+
     const session = await getStripe().checkout.sessions.create({
       customer: customerId,
       mode: 'subscription',
       line_items: [{ price: PLANS.pro.priceId, quantity: 1 }],
-      success_url: `${origin}/account?upgraded=1`,
+      ...(trialDays ? { subscription_data: { trial_period_days: trialDays } } : {}),
+      success_url: `${origin}/account?upgraded=1${trialDays ? '&trial=1' : ''}`,
       cancel_url: `${origin}/account`,
       metadata: { supabase_user_id: user.id },
     });

@@ -1,6 +1,6 @@
 ﻿'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { SD } from '@/lib/setdrop/constants';
 import { SDButton } from './shared';
@@ -8,6 +8,8 @@ import { createClient } from '@/lib/supabase/client';
 import { BRAND } from '@/lib/brand';
 import { trackEvent } from '@/lib/analytics';
 import { clearLibraryCaches } from '@/lib/setdrop/library-cache';
+import { PRO_BENEFITS, PRO_TRIAL_DAYS, trialEndLabel } from '@/lib/setdrop/pro';
+import { PRO_PRICE_LABEL } from '@/lib/setdrop/export-quota';
 
 interface AccountProps {
   email: string;
@@ -16,9 +18,23 @@ interface AccountProps {
   limit: number;
   hasStripeCustomer: boolean;
   upgraded: boolean;
+  /** Just came back from a checkout that started a free trial. */
+  trialStarted: boolean;
+  /** Trial days checkout will grant this free user, or null for none. */
+  trialDays: number | null;
 }
 
-export function Account({ email, tier, exportsUsed, limit, hasStripeCustomer, upgraded }: AccountProps) {
+const subscribeNever = () => () => {};
+
+/**
+ * The trial's end date in the viewer's own time zone. Null during server render,
+ * where the clock is UTC and could name a different day than the browser would.
+ */
+function useTrialEndLabel(days: number): string | null {
+  return useSyncExternalStore(subscribeNever, () => trialEndLabel(new Date(), days), () => null);
+}
+
+export function Account({ email, tier, exportsUsed, limit, hasStripeCustomer, upgraded, trialStarted, trialDays }: AccountProps) {
   const router = useRouter();
   const [loading, setLoading] = useState<'upgrade' | 'billing' | 'signout' | null>(null);
   const [stripeError, setStripeError] = useState<string | null>(null);
@@ -73,6 +89,7 @@ export function Account({ email, tier, exportsUsed, limit, hasStripeCustomer, up
     router.push('/login');
   };
 
+  const trialEnd = useTrialEndLabel(trialDays ?? PRO_TRIAL_DAYS);
   const isPro = tier === 'pro';
   const usagePct = limit > 0 ? Math.min((exportsUsed / limit) * 100, 100) : 0;
   const usageColor = usagePct >= 100 ? SD.red : usagePct >= 80 ? SD.yellow : SD.accent;
@@ -92,7 +109,9 @@ export function Account({ email, tier, exportsUsed, limit, hasStripeCustomer, up
           <div style={{ marginBottom: 24, padding: '16px 20px',
             background: SD.greenDim, border: `1px solid ${SD.green}44`,
             borderRadius: 4, fontFamily: SD.mono, fontSize: 12, color: SD.green }}>
-            ✓ You&apos;re now on {BRAND.name} Pro. Enjoy unlimited exports.
+            {trialStarted
+              ? <>✓ Your {PRO_TRIAL_DAYS}-day {BRAND.name} Pro trial has started. {trialEnd ? <>You won&apos;t be charged until {trialEnd}.</> : <>You won&apos;t be charged for {PRO_TRIAL_DAYS} days.</>} Cancel anytime from Manage Billing.</>
+              : <>✓ You&apos;re now on {BRAND.name} Pro. Enjoy unlimited exports.</>}
           </div>
         )}
 
@@ -148,18 +167,34 @@ export function Account({ email, tier, exportsUsed, limit, hasStripeCustomer, up
           )}
 
           {!isPro && (
-            <div style={{ borderTop: `1px solid ${SD.border}`, paddingTop: 20, marginTop: 4 }}>
-              <div style={{ fontFamily: SD.mono, fontSize: 12, color: SD.textMuted,
-                lineHeight: 1.8, marginBottom: 16 }}>
-                Pro includes unlimited exports and unlimited set &amp; crate generation. Free includes {limit} exports/month.
+            <div id="pro" style={{ borderTop: `1px solid ${SD.border}`, paddingTop: 20, marginTop: 4 }}>
+              <div style={{ fontFamily: SD.mono, fontSize: 12, color: SD.accent,
+                letterSpacing: 2, textTransform: 'uppercase', marginBottom: 12 }}>
+                With Pro
               </div>
+              <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 20px',
+                display: 'flex', flexDirection: 'column', gap: 10 }}>
+                {PRO_BENEFITS.map(b => (
+                  <li key={b} style={{ display: 'flex', gap: 10, fontFamily: SD.mono,
+                    fontSize: 13, color: SD.textSec, lineHeight: 1.6 }}>
+                    <span style={{ color: SD.accent, flexShrink: 0 }}>✓</span>{b}
+                  </li>
+                ))}
+              </ul>
               <SDButton
                 onClick={handleUpgrade}
                 style={{ fontSize: 12, padding: '12px 32px',
                   opacity: loading === 'upgrade' ? 0.6 : 1,
                   pointerEvents: loading ? 'none' : 'auto' }}>
-                {loading === 'upgrade' ? 'Redirecting to Stripe...' : 'Upgrade to Pro →'}
+                {loading === 'upgrade'
+                  ? 'Redirecting to Stripe...'
+                  : trialDays ? `Start ${trialDays}-day free trial →` : `Upgrade to Pro · ${PRO_PRICE_LABEL} →`}
               </SDButton>
+              <div style={{ fontFamily: SD.mono, fontSize: 11, color: SD.textMuted, marginTop: 10, lineHeight: 1.7 }}>
+                {trialDays
+                  ? `Free for ${trialDays} days, then ${PRO_PRICE_LABEL}. Cancel ${trialEnd ? `before ${trialEnd}` : 'during the trial'} and you won't be charged.`
+                  : 'Cancel anytime.'}
+              </div>
               {stripeError && (
                 <div style={{ marginTop: 12, fontFamily: SD.mono, fontSize: 12, color: SD.red }}>
                   Error: {stripeError}
