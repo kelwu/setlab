@@ -4,6 +4,8 @@ import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { SD } from '@/lib/setdrop/constants';
 import { SDButton } from '@/components/setdrop/shared';
+import { ProFunnelPanel } from './ProFunnelPanel';
+import type { ProStats } from '@/lib/setdrop/pro-funnel-server';
 import type { AdminMetrics, AdminUserRow, AdminSetlistRow, AdminActivityRow, AdminCrateRow } from '@/lib/admin-data';
 
 function timeAgo(iso: string | null): string {
@@ -39,11 +41,12 @@ function MetricCard({ label, value, sub }: { label: string; value: string; sub?:
 }
 
 export function AdminDashboard({
-  metrics, users, recentActivity, adminEmail,
+  metrics, users, recentActivity, pro, adminEmail,
 }: {
   metrics: AdminMetrics;
   users: AdminUserRow[];
   recentActivity: AdminActivityRow[];
+  pro: ProStats;
   adminEmail: string;
 }) {
   const router = useRouter();
@@ -150,7 +153,8 @@ export function AdminDashboard({
         <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
           <MetricCard label="Users" value={metrics.totalUsers.toLocaleString()} sub={`+${metrics.newUsers7d} last 7d`} />
           <MetricCard label="Pro" value={metrics.proCount.toLocaleString()} sub={`${proPct}% of users`} />
-          <MetricCard label="MRR" value={`$${metrics.mrr.toLocaleString()}`} sub="pro × $12" />
+          <MetricCard label="MRR" value={pro.mrr === null ? '—' : `$${pro.mrr.toLocaleString()}`}
+            sub={pro.mrr === null ? "couldn't reach Stripe" : `${pro.paying} paying · ${pro.onTrial} on trial`} />
           <MetricCard label="AI calls" value={metrics.aiCalls24h.toLocaleString()} sub="last 24h" />
         </div>
 
@@ -171,6 +175,8 @@ export function AdminDashboard({
             ))}
           </div>
         </div>
+
+        <ProFunnelPanel pro={pro} users={users} />
 
         {/* Recent activity */}
         <RecentActivity items={recentActivity} />

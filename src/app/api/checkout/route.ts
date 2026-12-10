@@ -1,7 +1,9 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import { getStripe, PLANS } from '@/lib/stripe';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
 import { parseInterval, trialDaysFor } from '@/lib/setdrop/pro';
+import { parseProSource } from '@/lib/setdrop/pro-events';
+import { recordProEvent } from '@/lib/setdrop/pro-events-server';
 
 export async function POST(req: Request) {
   try {
@@ -12,8 +14,10 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
     }
 
-    // Most upgrade buttons send no body, which means monthly.
-    const interval = parseInterval(await req.json().catch(() => null));
+    // No interval means monthly: only the Account page offers a choice.
+    const body: unknown = await req.json().catch(() => null);
+    const interval = parseInterval(body);
+    const source = parseProSource(body);
     const priceId = interval === 'year' ? PLANS.pro.yearlyPriceId : PLANS.pro.priceId;
     if (!priceId) {
       const envVar = interval === 'year' ? 'STRIPE_PRO_YEARLY_PRICE_ID' : 'STRIPE_PRO_PRICE_ID';
@@ -60,6 +64,10 @@ export async function POST(req: Request) {
       cancel_url: `${origin}/account`,
       metadata: { supabase_user_id: user.id },
     });
+
+    after(() => recordProEvent(user.id, 'checkout_opened', {
+      interval, trial: trialDays !== null, ...(source ? { source } : {}),
+    }));
 
     return NextResponse.json({ url: session.url });
   } catch (err) {

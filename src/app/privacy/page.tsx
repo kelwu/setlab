@@ -60,7 +60,7 @@ export default function PrivacyPage() {
         <div style={{ marginBottom: 48 }}>
           <div style={{ fontFamily: S.mono, fontSize: 12, color: S.textMuted,
             letterSpacing: 2, textTransform: 'uppercase', marginBottom: 12 }}>
-            Last updated: December 7, 2026
+            Last updated: December 9, 2026
           </div>
           <h1 style={{ fontFamily: S.display, fontSize: 'clamp(48px,7vw,80px)',
             letterSpacing: 4, margin: '0 0 16px', lineHeight: .95, color: S.text }}>
@@ -234,7 +234,8 @@ export default function PrivacyPage() {
           We use Google Analytics to understand how {BRAND.name} is used: pages visited and product
           events such as starting a set, exporting, or converting a library (counts and settings, not the
           contents of your library). Google Analytics sets its own cookies and receives your IP address
-          and browser details.
+          and browser details. We also keep our own record, tied to your account, of steps toward Pro:
+          reaching the free export limit, clicking an upgrade link, viewing the Pro offer, and opening checkout.
         </P>
         <P>
           We use Sentry to find and fix bugs. When an error happens, Sentry receives technical details

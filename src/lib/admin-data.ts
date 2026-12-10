@@ -1,5 +1,6 @@
 import 'server-only';
 import { createAdminClient } from '@/lib/supabase/server';
+import { getProStats, type ProStats } from '@/lib/setdrop/pro-funnel-server';
 import type { SupabaseClient, User } from '@supabase/supabase-js';
 
 export interface AdminSetlistRow {
@@ -53,7 +54,6 @@ export interface AdminMetrics {
   totalUsers: number;
   newUsers7d: number;
   proCount: number;
-  mrr: number;
   aiCalls24h: number;
   signups14d: { date: string; count: number }[];
 }
@@ -62,6 +62,8 @@ export interface AdminData {
   metrics: AdminMetrics;
   users: AdminUserRow[];
   recentActivity: AdminActivityRow[];
+  /** Real revenue and the Pro funnel, from Stripe and pro_events. */
+  pro: ProStats;
 }
 
 /** Bucket ISO timestamps into the last `days` calendar days (UTC), oldest first. */
@@ -107,7 +109,7 @@ export async function getAdminData(): Promise<AdminData> {
 
   const [authUsers, flagsRes, libsRes, setsRes, tidsRes, cratesRes, apiRecentRes, aiCountRes] = await Promise.all([
     listAllAuthUsers(admin),
-    admin.from('users').select('id, subscription_tier, is_beta, is_banned'),
+    admin.from('users').select('id, subscription_tier, is_beta, is_banned, stripe_customer_id'),
     admin.from('serato_libraries').select('user_id, total_tracks, source, last_synced'),
     admin.from('setlists').select('id, user_id, name, primary_genre, crowd_context, duration_minutes, lineup_slot, is_public, share_url, created_at, tracks_json'),
     admin.from('track_id_requests').select('user_id, created_at'),
@@ -119,7 +121,7 @@ export async function getAdminData(): Promise<AdminData> {
 
   const emailById = new Map<string, string | null>(authUsers.map((u) => [u.id, u.email ?? null]));
 
-  type FlagRow = { id: string; subscription_tier: string | null; is_beta: boolean; is_banned: boolean };
+  type FlagRow = { id: string; subscription_tier: string | null; is_beta: boolean; is_banned: boolean; stripe_customer_id: string | null };
   const flagsById = new Map<string, FlagRow>((flagsRes.data as FlagRow[] ?? []).map((f) => [f.id, f]));
 
   // Libraries — a user may have more than one (Serato + Rekordbox, or a re-import).
@@ -263,10 +265,13 @@ export async function getAdminData(): Promise<AdminData> {
     totalUsers: users.length,
     newUsers7d,
     proCount,
-    mrr: proCount * 12,
     aiCalls24h: aiCountRes.count ?? 0,
     signups14d: buildDailyBuckets(users.map((u) => u.createdAt), 14),
   };
 
-  return { metrics, users, recentActivity: recentActivity.slice(0, 12) };
+  const pro = await getProStats(users.map((u) => ({
+    id: u.id, email: u.email, stripeCustomerId: flagsById.get(u.id)?.stripe_customer_id ?? null,
+  })));
+
+  return { metrics, users, pro, recentActivity: recentActivity.slice(0, 12) };
 }

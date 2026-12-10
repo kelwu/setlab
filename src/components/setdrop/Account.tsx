@@ -1,12 +1,13 @@
 ﻿'use client';
 
-import React, { useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { SD } from '@/lib/setdrop/constants';
 import { SDButton } from './shared';
 import { createClient } from '@/lib/supabase/client';
 import { BRAND } from '@/lib/brand';
 import { trackEvent } from '@/lib/analytics';
+import { logProEvent } from '@/lib/setdrop/pro-events';
 import { clearLibraryCaches } from '@/lib/setdrop/library-cache';
 import {
   PRO_BENEFITS, PRO_TRIAL_DAYS, PRO_YEARLY_LABEL, PRO_YEARLY_PER_MONTH_LABEL, PRO_YEARLY_SAVINGS_PCT,
@@ -85,7 +86,7 @@ export function Account({ email, tier, exportsUsed, limit, hasStripeCustomer, up
       const res = await fetch('/api/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ interval }),
+        body: JSON.stringify({ interval, source: 'account' }),
       });
       const text = await res.text();
       const data = text ? JSON.parse(text) as { url?: string; error?: string } : {};
@@ -119,6 +120,13 @@ export function Account({ email, tier, exportsUsed, limit, hasStripeCustomer, up
 
   const trialEnd = useTrialEndLabel(trialDays ?? PRO_TRIAL_DAYS);
   const isPro = tier === 'pro';
+
+  // `upgraded` while still free means Stripe's webhook hasn't landed yet.
+  const showsPitch = !isPro && !upgraded;
+  useEffect(() => {
+    if (showsPitch) logProEvent('pitch_viewed');
+  }, [showsPitch]);
+
   const usagePct = limit > 0 ? Math.min((exportsUsed / limit) * 100, 100) : 0;
   const usageColor = usagePct >= 100 ? SD.red : usagePct >= 80 ? SD.yellow : SD.accent;
 
