@@ -4,6 +4,8 @@ import { SYSTEM_PROMPT, isMessageBlocked } from '@/lib/setdrop/knowledge';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
 import { getAnthropic } from '@/lib/anthropic';
 import { BRAND } from '@/lib/brand';
+import { yearlyAvailable } from '@/lib/stripe';
+import { PRO_YEARLY_LABEL, PRO_YEARLY_PER_MONTH_LABEL } from '@/lib/setdrop/pro';
 
 export const maxDuration = 30;
 
@@ -102,7 +104,11 @@ export async function POST(req: NextRequest) {
     stream = getAnthropic().messages.stream({
       model: 'claude-haiku-4-5',
       max_tokens: 400,
-      system: userContext ? `${SYSTEM_PROMPT}\n\n${userContext}` : SYSTEM_PROMPT,
+      system: [
+        SYSTEM_PROMPT,
+        yearlyAvailable() && `PRICING UPDATE: Pro is also sold yearly at ${PRO_YEARLY_LABEL} (works out to ${PRO_YEARLY_PER_MONTH_LABEL}), chosen on the Account page.`,
+        userContext,
+      ].filter(Boolean).join('\n\n'),
       messages: convo,
     }, { timeout: 25_000 });
   } catch (err) {

@@ -23,6 +23,8 @@ export const PLANS = {
   pro: {
     name: `${BRAND.name} Pro`,
     priceId: process.env.STRIPE_PRO_PRICE_ID ?? '',
+    // Optional: the yearly plan is hidden everywhere until this is set.
+    yearlyPriceId: process.env.STRIPE_PRO_YEARLY_PRICE_ID ?? '',
     exportLimit: null as number | null,
     dailyGenCap: null as number | null,
     // Per-user daily estimated-spend ceiling (USD) — anti-abuse backstop on the
@@ -38,3 +40,8 @@ export const PLANS = {
     trackIdLimit: 10,
   },
 } as const;
+
+/** Whether the yearly plan can be sold. Server only (reads env). */
+export function yearlyAvailable(): boolean {
+  return PLANS.pro.yearlyPriceId !== '';
+}

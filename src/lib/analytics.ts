@@ -138,8 +138,13 @@ export const trackEvent = {
     track('cue_export_completed', { source, tracks, tracks_with_cues: tracksWithCues });
   },
 
-  // — Upgrade funnel —
-  upgradeClicked(source: string) {
-    track('upgrade_clicked', { source });
+  // — Upgrade funnel — `pro_entry_clicked` is a click on a "Try Pro" link that
+  // opens the Pro pitch on /account (no checkout yet); `upgrade_clicked` is a
+  // click that starts Stripe Checkout.
+  proEntryClicked(source: 'nav' | 'avatar_menu') {
+    track('pro_entry_clicked', { source });
+  },
+  upgradeClicked(source: string, interval: 'month' | 'year' = 'month') {
+    track('upgrade_clicked', { source, interval });
   },
 };

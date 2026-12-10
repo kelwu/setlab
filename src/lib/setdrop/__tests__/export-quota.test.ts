@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { exportsLeftNote, PRO_PRICE_LABEL } from '../export-quota';
+import { exportsLeftNote } from '../export-quota';
+import { PRO_TRIAL_DAYS } from '../pro';
 
 describe('exportsLeftNote', () => {
   it('shows nothing for unlimited plans', () => {
@@ -13,8 +14,8 @@ describe('exportsLeftNote', () => {
     expect(exportsLeftNote(1, 3)).toBe('1 of 3 free exports left this month.');
   });
 
-  it('flags the last free export with the Pro price', () => {
-    expect(exportsLeftNote(0, 3)).toBe(`That was your last free export this month. Pro is unlimited for ${PRO_PRICE_LABEL}.`);
+  it('flags the last free export with the Pro trial', () => {
+    expect(exportsLeftNote(0, 3)).toBe(`That was your last free export this month. Pro exports are unlimited, free for ${PRO_TRIAL_DAYS} days.`);
   });
 
   it('does not call a free re-export the last one', () => {

@@ -554,7 +554,7 @@ export default function TrackIdPage() {
                   ? ` Resets ${new Date(quotaInfo.resetsAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}.`
                   : '')
               }
-              cta={<SDButton onClick={() => router.push('/account')}>Upgrade to Pro — $12/mo</SDButton>}
+              cta={<SDButton onClick={() => router.push('/account#pro')}>Try Pro free for 7 days</SDButton>}
             />
           </Card>
         )}

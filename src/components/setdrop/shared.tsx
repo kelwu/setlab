@@ -8,11 +8,14 @@ import { useRouter, usePathname } from 'next/navigation';
 import { SD, ConfidenceStatus, SampleTrack, TrackStores, orderedStores } from '@/lib/setdrop/constants';
 import { BRAND } from '@/lib/brand';
 import { AnnouncementBanner } from '@/components/setdrop/AnnouncementBanner';
+import { trackEvent } from '@/lib/analytics';
 
 // ─── Nav ───────────────────────────────────────────────────────────────────
 export function Nav() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [user, setUser] = useState<User | null>(null);
+  // Only a confirmed free tier shows "Try Pro"; unknown (loading/signed out) shows nothing.
+  const [isFree, setIsFree] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const pathname = usePathname();
@@ -33,6 +36,8 @@ export function Nav() {
       setUser(user);
       if (user) {
         supabase.from('users').upsert({ id: user.id, email: user.email }, { onConflict: 'id' });
+        supabase.from('users').select('subscription_tier').eq('id', user.id).maybeSingle()
+          .then(({ data }) => setIsFree(!!data && data.subscription_tier !== 'pro'));
       }
     });
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, s) => setUser(s?.user ?? null));
@@ -98,6 +103,14 @@ export function Nav() {
             ))}
             <SDButton onClick={() => router.push('/builder')} small>Plan Set</SDButton>
           </div>
+          {isFree && pathname !== '/account' && (
+            <Link href="/account#pro" onClick={() => trackEvent.proEntryClicked('nav')} style={{
+              fontFamily:SD.mono, fontSize:11, letterSpacing:1.5, textTransform:'uppercase',
+              fontWeight:700, color:SD.accent, textDecoration:'none', whiteSpace:'nowrap',
+              border:`1px solid ${SD.accent}66`, background:SD.accentDim,
+              borderRadius:SD.r1, padding:'5px 10px',
+            }}>Try Pro</Link>
+          )}
           <div ref={menuRef} style={{ position:'relative' }}>
             <div
               onClick={() => setMenuOpen(o => !o)}
@@ -135,6 +148,20 @@ export function Nav() {
                 >
                   Account
                 </Link>
+                {isFree && (
+                  <Link href="/account#pro"
+                    onClick={() => { trackEvent.proEntryClicked('avatar_menu'); setMenuOpen(false); }}
+                    style={{
+                      display:'block', padding:'10px 14px', fontSize:13, color:SD.accent,
+                      fontFamily:SD.mono, letterSpacing:1, textTransform:'uppercase',
+                      cursor:'pointer', transition:'background .12s', textDecoration:'none',
+                    }}
+                    onMouseEnter={e => (e.currentTarget.style.background = SD.surface)}
+                    onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
+                  >
+                    Try Pro free
+                  </Link>
+                )}
                 <Link href="/invoice"
                   style={{
                     display:'block', padding:'10px 14px', fontSize:13, color:SD.textSec,

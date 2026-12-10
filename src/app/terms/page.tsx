@@ -66,7 +66,7 @@ export default function TermsPage() {
         <div style={{ marginBottom: 48 }}>
           <div style={{ fontFamily: S.mono, fontSize: 12, color: S.textMuted,
             letterSpacing: 2, textTransform: 'uppercase', marginBottom: 12 }}>
-            Last updated: November 12, 2026
+            Last updated: December 9, 2026
           </div>
           <h1 style={{ fontFamily: S.display, fontSize: 'clamp(48px,7vw,80px)',
             letterSpacing: 4, margin: '0 0 16px', lineHeight: .95, color: S.text }}>
@@ -148,12 +148,14 @@ export default function TermsPage() {
 
         <H2>7. Pro Subscription &amp; Billing</H2>
         <UL items={[
-          <>{B} Pro is a monthly subscription, billed in advance through Stripe at the price shown when you
-            subscribe. It renews automatically each month until you cancel.</>,
+          <>{B} Pro is a subscription, billed monthly or yearly in advance through Stripe at the price shown
+            when you subscribe. It renews automatically each month or year until you cancel.</>,
+          <>Your first subscription may start with a free trial. We take your card when the trial starts, and
+            you&apos;re charged when it ends unless you cancel before then.</>,
           <>You can cancel anytime from your Account page (Manage Billing). Cancelling stops future
-            renewals; you keep Pro until the end of the month you&apos;ve already paid for.</>,
+            renewals; you keep Pro until the end of the period you&apos;ve already paid for.</>,
           <><strong style={{ color: S.text }}>Payments are non-refundable</strong>, including for partly used
-            months, except where the law requires otherwise.</>,
+            months or years, except where the law requires otherwise.</>,
           <>We may change Pro&apos;s price or features. If the price changes, we&apos;ll tell you before your
             next renewal at the new price, and you can cancel before then.</>,
           <>Free features and limits (such as the number of exports per month) may change over time.</>,
