@@ -90,6 +90,7 @@ Lead with the **benefit**, support with the **feature**.
 | Hot cues inside set/crate Rekordbox exports | — | ✓ |
 
 - No credit card required for Free. Cancel Pro anytime.
+- **Yearly Pro: $96/yr** (works out to $8/mo, saves 33%). Live once the yearly Stripe price is switched on.
 - **Pro starts with a 7-day free trial** on a first subscription (card taken at checkout, charged when the trial ends unless canceled). Former subscribers don't get a second trial.
 - \*Free generation is "unlimited for normal use" with a light daily anti-abuse cap.
 - **The paywall is on exports, not generation** — the natural upgrade trigger is "I've built sets I love and want to load more than 3/month into my gear."
@@ -99,6 +100,8 @@ Lead with the **benefit**, support with the **feature**.
 ## 5. What's New (changelog — use for feature-announcement campaigns)
 
 Most recent first. Convert these into "we just shipped…" emails.
+
+- **Pay yearly and save a third** — Pro can now be billed yearly at $96, which works out to $8 a month instead of $12. Pick Monthly or Yearly on the Account page; the 7-day free trial applies to both. *(Don't announce until the yearly price is switched on in Stripe and Vercel. Good for the end-of-trial and re-engagement emails.)*
 
 - **Try Pro free for 7 days** — Pro now starts with a 7-day free trial: unlimited exports to Serato, Rekordbox and M3U, your hot cues inside every Rekordbox export, and 500 Track IDs a month. A "Try Pro" button sits in the top bar for free accounts, and the Account page spells out what Pro gives you, the price after the trial, and the date to cancel by so you're never charged by surprise. *(Good for a re-engagement email to active free users: "your next 7 days of exports are on us." First subscription only.)*
 

@@ -3,8 +3,9 @@ import { SD, SAMPLE_TRACKS } from '@/lib/setdrop/constants';
 import { SDButton, TrackRow, EnergyArcChart } from './shared';
 import { ScrollFade } from './ScrollFade';
 import { BRAND } from '@/lib/brand';
+import { PRO_YEARLY_LABEL } from '@/lib/setdrop/pro';
 
-export function LandingPage() {
+export function LandingPage({ yearly }: { yearly: boolean }) {
   const HOW_IT_WORKS = [
     { n:'01', label:'Import', desc:"Upload your Serato DB or Rekordbox XML, or add wishlist tracks manually. Your entire library is instantly searchable." },
     { n:'02', label:'Enrich', desc:"AI enriches every track with BPM, key, energy score, and genre tags — no manual tagging." },
@@ -556,7 +557,7 @@ export function LandingPage() {
                 <span style={{ fontFamily:SD.mono, fontSize:12, color:SD.textMuted }}>/mo</span>
               </div>
               <div style={{ fontFamily:SD.body, fontSize:13, color:SD.textMuted,
-                marginBottom:36 }}>Free for 7 days, then $12/mo. Cancel anytime.</div>
+                marginBottom:36 }}>Free for 7 days, then $12/mo{yearly ? ` or ${PRO_YEARLY_LABEL}` : ''}. Cancel anytime.</div>
 
               <ul style={{ listStyle:'none', padding:0, margin:'0 0 40px', display:'flex', flexDirection:'column', gap:14 }}>
                 {[

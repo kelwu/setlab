@@ -8,7 +8,10 @@ import { createClient } from '@/lib/supabase/client';
 import { BRAND } from '@/lib/brand';
 import { trackEvent } from '@/lib/analytics';
 import { clearLibraryCaches } from '@/lib/setdrop/library-cache';
-import { PRO_BENEFITS, PRO_TRIAL_DAYS, trialEndLabel } from '@/lib/setdrop/pro';
+import {
+  PRO_BENEFITS, PRO_TRIAL_DAYS, PRO_YEARLY_LABEL, PRO_YEARLY_PER_MONTH_LABEL, PRO_YEARLY_SAVINGS_PCT,
+  trialEndLabel, type BillingInterval,
+} from '@/lib/setdrop/pro';
 import { PRO_PRICE_LABEL } from '@/lib/setdrop/export-quota';
 
 interface AccountProps {
@@ -22,6 +25,8 @@ interface AccountProps {
   trialStarted: boolean;
   /** Trial days checkout will grant this free user, or null for none. */
   trialDays: number | null;
+  /** Whether the yearly plan is on sale. */
+  yearly: boolean;
 }
 
 const subscribeNever = () => () => {};
@@ -34,12 +39,31 @@ function useTrialEndLabel(days: number): string | null {
   return useSyncExternalStore(subscribeNever, () => trialEndLabel(new Date(), days), () => null);
 }
 
-export function Account({ email, tier, exportsUsed, limit, hasStripeCustomer, upgraded, trialStarted, trialDays }: AccountProps) {
+function PlanOption({ selected, onSelect, title, sub }: {
+  selected: boolean; onSelect: () => void; title: string; sub: string;
+}) {
+  return (
+    <label style={{ flex: '1 1 200px', display: 'flex', gap: 10, alignItems: 'flex-start', cursor: 'pointer',
+      padding: '12px 14px', borderRadius: SD.r2, background: selected ? SD.accentDim : SD.surface2,
+      border: `1px solid ${selected ? SD.accent : SD.border}` }}>
+      <input type="radio" name="pro-interval" checked={selected} onChange={onSelect}
+        style={{ accentColor: SD.accent, marginTop: 3 }} />
+      <span>
+        <span style={{ display: 'block', fontFamily: SD.mono, fontSize: 13, color: SD.text }}>{title}</span>
+        <span style={{ display: 'block', fontFamily: SD.mono, fontSize: 11, color: SD.textSec, marginTop: 4 }}>{sub}</span>
+      </span>
+    </label>
+  );
+}
+
+export function Account({ email, tier, exportsUsed, limit, hasStripeCustomer, upgraded, trialStarted, trialDays, yearly }: AccountProps) {
   const router = useRouter();
   const [loading, setLoading] = useState<'upgrade' | 'billing' | 'signout' | null>(null);
   const [stripeError, setStripeError] = useState<string | null>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [interval, setBillingInterval] = useState<BillingInterval>('month');
+  const priceLabel = interval === 'year' ? PRO_YEARLY_LABEL : PRO_PRICE_LABEL;
 
   const handleDeleteAccount = async () => {
     setDeleting(true);
@@ -54,11 +78,15 @@ export function Account({ email, tier, exportsUsed, limit, hasStripeCustomer, up
   };
 
   const handleUpgrade = async () => {
-    trackEvent.upgradeClicked('account');
+    trackEvent.upgradeClicked('account', interval);
     setLoading('upgrade');
     setStripeError(null);
     try {
-      const res = await fetch('/api/checkout', { method: 'POST' });
+      const res = await fetch('/api/checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ interval }),
+      });
       const text = await res.text();
       const data = text ? JSON.parse(text) as { url?: string; error?: string } : {};
       if (data.url) window.location.href = data.url;
@@ -181,18 +209,29 @@ export function Account({ email, tier, exportsUsed, limit, hasStripeCustomer, up
                   </li>
                 ))}
               </ul>
+              {yearly && (
+                <fieldset disabled={loading !== null} style={{ border: 'none', padding: 0, margin: '0 0 20px',
+                  minWidth: 0, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                  <legend className="sr-only">Billing</legend>
+                  <PlanOption selected={interval === 'month'} onSelect={() => setBillingInterval('month')}
+                    title={`Monthly · ${PRO_PRICE_LABEL}`} sub="Billed every month" />
+                  <PlanOption selected={interval === 'year'} onSelect={() => setBillingInterval('year')}
+                    title={`Yearly · ${PRO_YEARLY_LABEL}`}
+                    sub={`Works out to ${PRO_YEARLY_PER_MONTH_LABEL}. Save ${PRO_YEARLY_SAVINGS_PCT}%`} />
+                </fieldset>
+              )}
               <SDButton
                 onClick={handleUpgrade}
-                style={{ fontSize: 12, padding: '12px 32px',
+                style={{ fontSize: 12, padding: '12px 20px',
                   opacity: loading === 'upgrade' ? 0.6 : 1,
                   pointerEvents: loading ? 'none' : 'auto' }}>
                 {loading === 'upgrade'
                   ? 'Redirecting to Stripe...'
-                  : trialDays ? `Start ${trialDays}-day free trial →` : `Upgrade to Pro · ${PRO_PRICE_LABEL} →`}
+                  : trialDays ? `Start ${trialDays}-day free trial →` : `Upgrade to Pro · ${priceLabel} →`}
               </SDButton>
               <div style={{ fontFamily: SD.mono, fontSize: 11, color: SD.textMuted, marginTop: 10, lineHeight: 1.7 }}>
                 {trialDays
-                  ? `Free for ${trialDays} days, then ${PRO_PRICE_LABEL}. Cancel ${trialEnd ? `before ${trialEnd}` : 'during the trial'} and you won't be charged.`
+                  ? `Free for ${trialDays} days, then ${priceLabel}. Cancel ${trialEnd ? `before ${trialEnd}` : 'during the trial'} and you won't be charged.`
                   : 'Cancel anytime.'}
               </div>
               {stripeError && (
