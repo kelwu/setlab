@@ -130,7 +130,7 @@ export function CueExportToggle({ state, source }: { state: CueExportState; sour
         ({n} track{summary.tracksWithCues === 1 ? '' : 's'} with cues from your Serato scan)
       </span>
       {!summary.pro && (
-        <a href="/account" onClick={() => trackEvent.upgradeClicked(`cue_export_${source}`)}
+        <a href="/account" onClick={() => trackEvent.proEntryClicked(`cue_export_${source}`)}
           style={{ fontFamily: SD.mono, fontSize: SD.t11, color: SD.accent, textDecoration: 'none' }}>
           Go Pro →
         </a>

@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { SD } from '@/lib/setdrop/constants';
 import { trackEvent } from '@/lib/analytics';
+import type { ProSource } from '@/lib/setdrop/pro-events';
 import { PRO_TRIAL_DAYS } from '@/lib/setdrop/pro';
 
 /**
@@ -13,7 +14,7 @@ import { PRO_TRIAL_DAYS } from '@/lib/setdrop/pro';
  * subscription, and the only free users who already had one are former
  * subscribers, for whom Stripe's checkout page shows the plain price instead.
  */
-export function UpgradeButton({ source, label }: { source: string; label?: string }) {
+export function UpgradeButton({ source, label }: { source: ProSource; label?: string }) {
   const [loading, setLoading] = useState(false);
 
   const handleClick = async () => {
@@ -21,7 +22,11 @@ export function UpgradeButton({ source, label }: { source: string; label?: strin
     trackEvent.upgradeClicked(source);
     setLoading(true);
     try {
-      const res = await fetch('/api/checkout', { method: 'POST' });
+      const res = await fetch('/api/checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ source }),
+      });
       const data = await res.json().catch(() => ({})) as { url?: string };
       window.location.href = data.url ?? '/account';
     } catch {
@@ -52,7 +57,7 @@ export function UpgradeButton({ source, label }: { source: string; label?: strin
  * Free-tier "exports left" line shown after a successful export. Adds an
  * upgrade button once the last free export is used. Renders nothing for Pro.
  */
-export function ExportQuotaNote({ note, lastFree, source }: { note?: string | null; lastFree?: boolean; source: string }) {
+export function ExportQuotaNote({ note, lastFree, source }: { note?: string | null; lastFree?: boolean; source: ProSource }) {
   if (!note) return null;
   return (
     <div style={{

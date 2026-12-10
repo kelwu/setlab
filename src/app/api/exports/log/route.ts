@@ -1,7 +1,8 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
 import { recordUsage } from '@/lib/api-usage';
 import { PLANS } from '@/lib/stripe';
+import { recordProEvent } from '@/lib/setdrop/pro-events-server';
 
 export const maxDuration = 15;
 
@@ -56,6 +57,7 @@ export async function POST(req: NextRequest) {
 
     // Block only a brand-new item that would exceed the limit.
     if (limit != null && !isBeta && !alreadyCounted && used >= limit) {
+      after(() => recordProEvent(user.id, 'export_blocked', { source: sourceType }));
       return NextResponse.json(
         { error: 'export_limit', tier, limit, used, resetsAt },
         { status: 429 },
