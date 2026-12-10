@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
 import { getStripe, PLANS } from '@/lib/stripe';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
-import { trialDaysFor } from '@/lib/setdrop/pro';
+import { parseInterval, trialDaysFor } from '@/lib/setdrop/pro';
 
-export async function POST() {
+export async function POST(req: Request) {
   try {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
@@ -12,8 +12,12 @@ export async function POST() {
       return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
     }
 
-    if (!PLANS.pro.priceId) {
-      return NextResponse.json({ error: 'Stripe price not configured — set STRIPE_PRO_PRICE_ID in Vercel env vars' }, { status: 500 });
+    // Most upgrade buttons send no body, which means monthly.
+    const interval = parseInterval(await req.json().catch(() => null));
+    const priceId = interval === 'year' ? PLANS.pro.yearlyPriceId : PLANS.pro.priceId;
+    if (!priceId) {
+      const envVar = interval === 'year' ? 'STRIPE_PRO_YEARLY_PRICE_ID' : 'STRIPE_PRO_PRICE_ID';
+      return NextResponse.json({ error: `Stripe price not configured — set ${envVar} in Vercel env vars` }, { status: 500 });
     }
 
     const { data: userRow } = await supabase
@@ -50,7 +54,7 @@ export async function POST() {
     const session = await getStripe().checkout.sessions.create({
       customer: customerId,
       mode: 'subscription',
-      line_items: [{ price: PLANS.pro.priceId, quantity: 1 }],
+      line_items: [{ price: priceId, quantity: 1 }],
       ...(trialDays ? { subscription_data: { trial_period_days: trialDays } } : {}),
       success_url: `${origin}/account?upgraded=1${trialDays ? '&trial=1' : ''}`,
       cancel_url: `${origin}/account`,

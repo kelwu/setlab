@@ -144,7 +144,7 @@ export const trackEvent = {
   proEntryClicked(source: 'nav' | 'avatar_menu') {
     track('pro_entry_clicked', { source });
   },
-  upgradeClicked(source: string) {
-    track('upgrade_clicked', { source });
+  upgradeClicked(source: string, interval: 'month' | 'year' = 'month') {
+    track('upgrade_clicked', { source, interval });
   },
 };

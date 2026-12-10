@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { Account } from '@/components/setdrop/Account';
-import { PLANS, getStripe } from '@/lib/stripe';
+import { PLANS, getStripe, yearlyAvailable } from '@/lib/stripe';
 import { trialDaysFor } from '@/lib/setdrop/pro';
 
 // Per-user authed page — never prerender it. (Also prevents a missing/rotated
@@ -47,6 +47,7 @@ export default async function AccountPage({
       upgraded={params.upgraded === '1'}
       trialStarted={params.upgraded === '1' && params.trial === '1'}
       trialDays={tier === 'free' ? await freeTrialDays(customerId) : null}
+      yearly={yearlyAvailable()}
     />
   );
 }

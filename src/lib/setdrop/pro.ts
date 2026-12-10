@@ -15,6 +15,21 @@ export const PRO_BENEFITS: readonly string[] = [
   '500 Track IDs a month (Free has 10)',
 ];
 
+export type BillingInterval = 'month' | 'year';
+
+/** Pro prices in USD. Display only: keep in sync with the prices in Stripe. */
+export const PRO_MONTHLY_USD = 12;
+export const PRO_YEARLY_USD = 96;
+export const PRO_YEARLY_LABEL = `$${PRO_YEARLY_USD}/yr`;
+export const PRO_YEARLY_PER_MONTH_LABEL = `$${PRO_YEARLY_USD / 12}/mo`;
+export const PRO_YEARLY_SAVINGS_PCT = Math.round((1 - PRO_YEARLY_USD / (PRO_MONTHLY_USD * 12)) * 100);
+
+/** The interval a checkout request asked for. Anything but an explicit 'year' is monthly. */
+export function parseInterval(body: unknown): BillingInterval {
+  const interval = body && typeof body === 'object' ? (body as { interval?: unknown }).interval : undefined;
+  return interval === 'year' ? 'year' : 'month';
+}
+
 /**
  * A trial is offered only on a customer's first subscription. `priorSubscriptions`
  * is how many subscriptions Stripe has ever had for the customer (any status),
